@@ -145,6 +145,15 @@
         <item quantity="other">%1$d تطبيق لـ «%2$s»</item>
     </plurals>
     <string name="search_tip">جرّب كلمة أقصر، أو اكتب وظيفة التطبيق بالإنجليزية، مثل «video player».</string>
+    <plurals name="search_hidden">
+        <item quantity="zero">%1$d تطبيق مطابق مخفي بسبب «%2$s».</item>
+        <item quantity="one">تطبيق مطابق واحد مخفي بسبب «%2$s».</item>
+        <item quantity="two">تطبيقان مطابقان مخفيان بسبب «%2$s».</item>
+        <item quantity="few">%1$d تطبيقات مطابقة مخفية بسبب «%2$s».</item>
+        <item quantity="many">%1$d تطبيقًا مطابقًا مخفي بسبب «%2$s».</item>
+        <item quantity="other">%1$d تطبيق مطابق مخفي بسبب «%2$s».</item>
+    </plurals>
+    <string name="search_show_hidden">إظهارها</string>
     <string name="search_matches">يطابق:</string>
 
     <string name="mine_title">تطبيقاتي</string>

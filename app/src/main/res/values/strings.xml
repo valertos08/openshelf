@@ -151,6 +151,11 @@
         <item quantity="other">%1$d apps for “%2$s”</item>
     </plurals>
     <string name="search_tip">Try a shorter word, or what the app does, like “video player”.</string>
+    <plurals name="search_hidden">
+        <item quantity="one">%1$d matching app is hidden by “%2$s”.</item>
+        <item quantity="other">%1$d matching apps are hidden by “%2$s”.</item>
+    </plurals>
+    <string name="search_show_hidden">Show them</string>
     <string name="search_matches">Matches:</string>
 
     <string name="mine_title">My apps</string>

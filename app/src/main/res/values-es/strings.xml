@@ -133,6 +133,11 @@
         <item quantity="other">%1$d apps para «%2$s»</item>
     </plurals>
     <string name="search_tip">Prueba con una palabra más corta o con lo que hace la app, como «reproductor de vídeo».</string>
+    <plurals name="search_hidden">
+        <item quantity="one">%1$d app que coincide está oculta por «%2$s».</item>
+        <item quantity="other">%1$d apps que coinciden están ocultas por «%2$s».</item>
+    </plurals>
+    <string name="search_show_hidden">Mostrarlas</string>
     <string name="search_matches">Coincidencias:</string>
 
     <string name="mine_title">Mis apps</string>

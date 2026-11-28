@@ -64,6 +64,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -1271,7 +1272,20 @@ private fun SearchScreen(query: String, onQuery: (String) -> Unit, openApp: (Str
             if (query.isNotEmpty()) Chip(str(R.string.search_clear), false) { onQuery("") }
         }
         val q = query.trim().lowercase()
-        val results = remember(q, Catalog.apps, Prefs.hideStreams) { search(q) }
+        val showHidden = q.isNotEmpty() && revealed == q
+        val firstResult = remember { FocusRequester() }
+        var jump by remember { mutableStateOf(false) }
+        LaunchedEffect(jump) {
+            if (jump) {
+                delay(80)
+                runCatching { firstResult.requestFocus() }
+                jump = false
+            }
+        }
+        val results = remember(q, Catalog.apps, Prefs.hideStreams, showHidden) { search(q, showHidden || !Prefs.hideStreams) }
+        val hidden = remember(q, Catalog.apps, Prefs.hideStreams, showHidden) {
+            if (showHidden || !Prefs.hideStreams || q.isEmpty()) 0 else search(q, true).size - results.size
+        }
         val shown = if (q.isEmpty()) Catalog.visible.take(20).map { it to true } else results
         T(
             when {
@@ -1281,6 +1295,12 @@ private fun SearchScreen(query: String, onQuery: (String) -> Unit, openApp: (Str
             },
             13.5.sp, side.padding(top = 20.dp), color = C.Stone, weight = FontWeight.Medium,
         )
+        if (hidden > 0) {
+            Row(side.padding(top = 6.dp).offset(x = (-4).dp), verticalAlignment = Alignment.CenterVertically) {
+                T(plural(R.plurals.search_hidden, hidden, hidden, str(R.string.set_streams)), 13.5.sp, Modifier.padding(start = 4.dp, end = 10.dp), color = C.Stone)
+                Pill(str(R.string.search_show_hidden), { revealed = q; jump = true })
+            }
+        }
         val repo = remember(query) { Direct.repoOf(query) }
         if (repo != null) {
             val scope = rememberCoroutineScope()
@@ -1300,7 +1320,7 @@ private fun SearchScreen(query: String, onQuery: (String) -> Unit, openApp: (Str
                 }, solid = true, icon = Icons.Link)
                 if (failed) T(if (GitHub.limited) GitHub.limitMessage() else str(R.string.direct_failed), 13.5.sp, Modifier.padding(start = 10.dp), color = C.Stone)
             }
-        } else if (q.isNotEmpty() && results.isEmpty()) {
+        } else if (q.isNotEmpty() && results.isEmpty() && hidden == 0) {
             T(str(R.string.search_tip), 15.5.sp, side.padding(top = 10.dp), color = C.Stone)
         }
         LazyRow(
@@ -1308,7 +1328,7 @@ private fun SearchScreen(query: String, onQuery: (String) -> Unit, openApp: (Str
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            items(shown.take(40), key = { it.first.id }) { (a, byName) -> ResultCard(a, q, byName) { openApp(a.id) } }
+            itemsIndexed(shown.take(40), key = { _, it -> it.first.id }) { i, (a, byName) -> ResultCard(a, q, byName, if (i == 0) firstResult else null) { openApp(a.id) } }
         }
     }
 }
@@ -1325,11 +1345,13 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-private fun search(q: String): List<Pair<App, Boolean>> {
+private var revealed by mutableStateOf("")
+
+private fun search(q: String, streams: Boolean): List<Pair<App, Boolean>> {
     if (q.isEmpty()) return emptyList()
     if (q.matches(Regex("(\\d{5}[\\s,.]*)+"))) return Regex("\\d{5}").findAll(q).mapNotNull { Catalog.byCode(it.value) }.distinct().map { it to true }.toList()
     val words = q.split(Regex("\\s+")).filter { it.isNotEmpty() }
-    return Catalog.apps.filter { Catalog.shown(it) }.mapNotNull { a ->
+    return Catalog.apps.filter { streams || !it.streams }.mapNotNull { a ->
         val hay = "${a.name} ${a.note} ${a.desc} ${a.room} ${a.repo}".lowercase()
         val byName = a.name.lowercase().contains(q)
         val all = words.all { w -> hay.contains(w) || (w.endsWith("s") && hay.contains(w.dropLast(1))) }
@@ -1342,11 +1364,11 @@ private fun search(q: String): List<Pair<App, Boolean>> {
 }
 
 @Composable
-private fun ResultCard(a: App, q: String, byName: Boolean, onClick: () -> Unit) {
+private fun ResultCard(a: App, q: String, byName: Boolean, requester: FocusRequester? = null, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val tick = Device.tick
     val installed = remember(a.id, tick) { Device.installedAs(ctx, a) != null }
-    Focusable(onClick) { f ->
+    Focusable(onClick, requester = requester) { f ->
         Column(Modifier.width(224.dp)) {
             Box(Modifier.size(224.dp, 126.dp).lift(f, ring = 12.dp, shape = RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))) {
                 ArtImage(a.art.wall ?: a.art.tile, a, 480)

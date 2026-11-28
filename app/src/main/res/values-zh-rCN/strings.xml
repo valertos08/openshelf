@@ -147,6 +147,10 @@
         <item quantity="other">找到 %1$d 个与“%2$s”相关的应用</item>
     </plurals>
     <string name="search_tip">试试更短的词，或应用的功能，例如“视频播放器”。</string>
+    <plurals name="search_hidden">
+        <item quantity="other">有 %1$d 个匹配的应用因“%2$s”而隐藏。</item>
+    </plurals>
+    <string name="search_show_hidden">显示</string>
     <string name="search_matches">匹配：</string>
 
     <string name="mine_title">我的应用</string>

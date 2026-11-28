@@ -147,6 +147,10 @@
         <item quantity="other">「%2$s」のアプリ %1$d件</item>
     </plurals>
     <string name="search_tip">より短い単語か、「動画プレーヤー」のようにアプリの用途を試してください。</string>
+    <plurals name="search_hidden">
+        <item quantity="other">「%2$s」の設定で、一致するアプリ%1$d件が非表示になっています。</item>
+    </plurals>
+    <string name="search_show_hidden">表示する</string>
     <string name="search_matches">一致：</string>
 
     <string name="mine_title">マイアプリ</string>

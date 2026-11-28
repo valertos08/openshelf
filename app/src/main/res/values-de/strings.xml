@@ -151,6 +151,11 @@
         <item quantity="other">%1$d Apps für „%2$s“</item>
     </plurals>
     <string name="search_tip">Versuche ein kürzeres Wort oder die Funktion der App, z. B. „Videoplayer“.</string>
+    <plurals name="search_hidden">
+        <item quantity="one">%1$d passende App ist durch „%2$s“ ausgeblendet.</item>
+        <item quantity="other">%1$d passende Apps sind durch „%2$s“ ausgeblendet.</item>
+    </plurals>
+    <string name="search_show_hidden">Anzeigen</string>
     <string name="search_matches">Treffer:</string>
 
     <string name="mine_title">Meine Apps</string>

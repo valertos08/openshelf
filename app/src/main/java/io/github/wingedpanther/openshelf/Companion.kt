@@ -87,7 +87,7 @@ object Companion {
         if (path == "/" && method == "GET") return send(out, 200, "text/html; charset=utf-8", ctx.assets.open("companion.html").use { it.readBytes() })
         if (query["t"] != token) return send(out, 403, "application/json", """{"error":"token"}""".toByteArray())
         when (path) {
-            "/api/search" -> send(out, 200, "application/json", search(ctx, query["q"].orEmpty()).toString().toByteArray())
+            "/api/search" -> send(out, 200, "application/json", search(ctx, query["q"].orEmpty(), query["all"] == "1").toString().toByteArray())
             "/api/install" -> send(out, 200, "application/json", install(ctx, query).toString().toByteArray())
             "/api/status" -> send(out, 200, "application/json", status(ctx).toString().toByteArray())
             "/api/upload" -> send(out, 200, "application/json", upload(ctx, input, length).toString().toByteArray())
@@ -153,18 +153,18 @@ object Companion {
         return JSONObject().put("ok", true).put("saved", true).put("limit", limit)
     }
 
-    private fun search(ctx: Context, q: String): JSONArray {
+    private fun search(ctx: Context, q: String, all: Boolean): JSONObject {
         val words = q.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
         val codes = Regex("\\d{5}").findAll(q).map { it.value }.toList()
+        fun matches(a: App) = "${a.name} ${a.note} ${a.desc} ${a.room} ${a.repo}".lowercase().let { hay -> words.all { hay.contains(it) } }
         val hits = when {
             codes.isNotEmpty() -> codes.mapNotNull { Catalog.byCode(it) }
             words.isEmpty() -> Catalog.visible.take(30)
-            else -> Catalog.apps.filter { a ->
-                val hay = "${a.name} ${a.note} ${a.desc} ${a.room} ${a.repo}".lowercase()
-                Catalog.shown(a) && words.all { hay.contains(it) }
-            }.sortedWith(compareByDescending<App> { it.name.lowercase().contains(q.lowercase()) }.thenByDescending { it.stars }).take(30)
+            else -> Catalog.apps.filter { (all || Catalog.shown(it)) && matches(it) }
+                .sortedWith(compareByDescending<App> { it.name.lowercase().contains(q.lowercase()) }.thenByDescending { it.stars }).take(30)
         }
-        return JSONArray(hits.map { entry(ctx, it) })
+        val hidden = if (all || codes.isNotEmpty() || words.isEmpty()) 0 else Catalog.apps.count { !Catalog.shown(it) && matches(it) }
+        return JSONObject().put("apps", JSONArray(hits.map { entry(ctx, it) })).put("hidden", hidden)
     }
 
     private fun install(ctx: Context, p: Map<String, String>): JSONObject {

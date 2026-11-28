@@ -72,10 +72,12 @@ function row(a, action) {
 }
 
 let timer;
+let showAll = false;
 async function search() {
   try {
-    const apps = await api("/api/search?q=" + encodeURIComponent($("q").value));
-    $("list").innerHTML = apps.length ? apps.map((a) => row(a, true)).join("") : `<div class="note">No apps match.</div>`;
+    const r = await api("/api/search?q=" + encodeURIComponent($("q").value) + (showAll ? "&all=1" : ""));
+    $("list").innerHTML = (r.apps.length ? r.apps.map((a) => row(a, true)).join("") : `<div class="note">No apps match.</div>`)
+      + (r.hidden ? `<div class="note">${r.hidden} matching ${r.hidden === 1 ? "app is" : "apps are"} hidden by the TV’s “Hide IPTV and stream apps” setting. <a href="#" id="showall">Show them</a></div>` : "");
   } catch (e) { fail(e); }
 }
 
@@ -93,8 +95,9 @@ function fail(e) {
     : "Can’t reach the TV. Check that your phone is on the same Wi-Fi, and that Phone companion is still open on the TV."}</div>`;
 }
 
-$("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 200); });
+$("q").addEventListener("input", () => { showAll = false; clearTimeout(timer); timer = setTimeout(search, 200); });
 $("list").addEventListener("click", async (e) => {
+  if (e.target.id === "showall") { e.preventDefault(); showAll = true; search(); return; }
   const b = e.target.closest("button[data-code]"); if (!b) return;
   b.disabled = true; b.textContent = "Sent";
   await api("/api/install", { code: b.dataset.code }).catch(fail);
