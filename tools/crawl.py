@@ -491,6 +491,13 @@ def signing_cert(f: RangeFile, zf: zipfile.ZipFile):
                 return hashlib.sha256(der).hexdigest()
     return None
 
+def transient(e):
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code in (403, 408, 429) or e.code >= 500
+    if isinstance(e, urllib.error.URLError):
+        return isinstance(e.reason, OSError)
+    return True
+
 def inspect_one(asset):
     f = RangeFile(asset["downloadUrl"])
     zf = zipfile.ZipFile(f)
@@ -531,8 +538,8 @@ def inspect(work: Path):
                     try:
                         facts = inspect_one(asset)
                         break
-                    except urllib.error.URLError as e:
-                        if not wait or not isinstance(e.reason, OSError):
+                    except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as e:
+                        if not wait or not transient(e):
                             facts = e
                             break
                         time.sleep(wait)
