@@ -3,6 +3,12 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Optional, for custom ROMs only: a build that preinstalls OpenShelf as
+         a privileged system app can grant this via a privapp-permissions
+         allowlist entry, which lets install sessions complete without the
+         per-install confirmation. On normal devices the permission is never
+         granted and behavior is unchanged. -->
+    <uses-permission android:name="android.permission.INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
