@@ -61,6 +61,7 @@
     <string name="err_conflict">Установленная копия подписана другим ключом. Сначала удалите её, затем установите отсюда.</string>
     <string name="err_storage">На этом ТВ недостаточно места.</string>
     <string name="err_incompatible">Эта сборка не запускается на этом ТВ.</string>
+    <string name="err_hash">Загруженный файл не совпал с тем, который ожидал Open Shelf, поэтому он удалён и ничего не установлено. Попробуйте ещё раз.</string>
     <string name="held_key_changed">Этот файл подписан ключом, отличным от того, что Open Shelf записал для %1$s. Отложен на проверку.</string>
     <string name="held_sibling">На этом ТВ установлена %1$s-сборка %2$s. Сначала удалите её, затем установите эту.</string>
     <string name="held_other_build">%1$s на этом ТВ получена из чужой сборки. Android не обновит её этим файлом.</string>
@@ -159,6 +160,13 @@
         <item quantity="other">%1$d приложения по запросу «%2$s»</item>
     </plurals>
     <string name="search_tip">Попробуйте более короткое слово или назначение приложения, например «видеоплеер».</string>
+    <plurals name="search_hidden">
+        <item quantity="one">%1$d подходящее приложение скрыто настройкой «%2$s».</item>
+        <item quantity="few">%1$d подходящих приложения скрыты настройкой «%2$s».</item>
+        <item quantity="many">%1$d подходящих приложений скрыто настройкой «%2$s».</item>
+        <item quantity="other">%1$d подходящего приложения скрыто настройкой «%2$s».</item>
+    </plurals>
+    <string name="search_show_hidden">Показать</string>
     <string name="search_matches">Совпадения:</string>
 
     <string name="mine_title">Мои приложения</string>

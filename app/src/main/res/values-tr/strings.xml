@@ -61,6 +61,7 @@
     <string name="err_conflict">Yüklü olan kopya başka bir anahtarla imzalanmış. Önce onu kaldırın, ardından buradan yükleyin.</string>
     <string name="err_storage">Bu TV\'de yeterli alan yok.</string>
     <string name="err_incompatible">Bu sürüm bu TV\'de çalışmıyor.</string>
+    <string name="err_hash">Bu indirme Open Shelf\'in beklediği dosyayla eşleşmedi, bu yüzden silindi ve hiçbir şey yüklenmedi. Tekrar deneyin.</string>
     <string name="held_key_changed">Bu dosya, Open Shelf\'in %1$s için kaydettiğinden farklı bir anahtarla imzalanmış. İnceleme için bekletiliyor.</string>
     <string name="held_sibling">Bu TV\'deki %1$s, %2$s yapımıdır. Önce onu kaldırın, ardından bunu yükleyin.</string>
     <string name="held_other_build">Bu TV\'deki %1$s başka bir yapım kaynağından geldi. Android bu dosyayla güncelleyemez.</string>
@@ -151,6 +152,11 @@
         <item quantity="other">“%2$s” için %1$d uygulama</item>
     </plurals>
     <string name="search_tip">Daha kısa bir kelime ya da “video oynatıcı” gibi uygulamanın işlevini aratmayı deneyin.</string>
+    <plurals name="search_hidden">
+        <item quantity="one">%1$d eşleşen uygulama “%2$s” ayarıyla gizlendi.</item>
+        <item quantity="other">%1$d eşleşen uygulama “%2$s” ayarıyla gizlendi.</item>
+    </plurals>
+    <string name="search_show_hidden">Göster</string>
     <string name="search_matches">Eşleşmeler:</string>
 
     <string name="mine_title">Uygulamalarım</string>
