@@ -15,6 +15,7 @@ Needs only the standard library plus the openssl command for old v1-only signatu
 """
 import concurrent.futures as cf
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -81,8 +82,8 @@ def api(url, body=None, tries=6):
                 time.sleep(wait)
                 continue
             raise
-        except (urllib.error.URLError, TimeoutError) as e:
-            log(f"  network error {e}, retrying")
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
+            log(f"  network error {e!r}, retrying")
             time.sleep(10 * (attempt + 1))
     raise RuntimeError(f"giving up on {url}")
 
@@ -162,8 +163,8 @@ def enrich(work: Path):
     meta = json.loads(out.read_text()) if out.exists() else {}
     todo = [r for r in repos if r not in meta]
     log(f"enrich: {len(todo)} of {len(repos)} to fetch")
-    for i in range(0, len(todo), 40):
-        batch = todo[i:i + 40]
+    for i in range(0, len(todo), 20):
+        batch = todo[i:i + 20]
         parts = []
         for j, full in enumerate(batch):
             owner, name = full.split("/", 1)
@@ -342,7 +343,7 @@ class RangeFile(io.RawIOBase):
                     with urllib.request.urlopen(req, timeout=60) as r:
                         self.blocks[i] = r.read()
                     break
-                except (urllib.error.URLError, TimeoutError):
+                except (urllib.error.URLError, http.client.HTTPException, OSError):
                     time.sleep(3 * (attempt + 1))
             else:
                 raise IOError("range read failed")
