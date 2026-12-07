@@ -339,6 +339,7 @@ fun InstallButton(app: App, modifier: Modifier = Modifier, solid: Boolean = true
         else -> str(R.string.action_install_size, size) to Icons.Download
     }
     val onClick: () -> Unit = when {
+        job is Job.Downloading || job == Job.Checking -> ({ Installer.cancel(app.id) })
         ring != null -> ({})
         installed != null && !installed.behind(app) -> ({ launch(ctx, app.pkg) })
         else -> ({ Installer.start(ctx, app) })

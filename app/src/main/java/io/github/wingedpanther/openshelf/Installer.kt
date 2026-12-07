@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,8 +69,30 @@ internal fun hashCheck(expected: String?, file: File): HashCheck {
 object Installer {
     val jobs = mutableStateMapOf<String, Job>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val tasks = HashMap<String, kotlinx.coroutines.Job>()
 
     fun busy(id: String) = jobs[id].let { it is Job.Downloading || it == Job.Checking || it == Job.Installing }
+
+    fun cancel(id: String) {
+        if (jobs[id] is Job.Installing) return
+        tasks[id]?.cancel()
+    }
+
+    private fun launchTracked(id: String, block: suspend () -> Unit) {
+        tasks[id] = scope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                jobs.remove(id)
+                Device.tick++
+                throw e
+            } catch (e: Exception) {
+                jobs[id] = Job.Failed(e.message ?: str(R.string.err_generic))
+            } finally {
+                tasks.remove(id)
+            }
+        }
+    }
 
     @Suppress("DEPRECATION")
     fun canInstall(ctx: Context) = if (Build.VERSION.SDK_INT >= 26) ctx.packageManager.canRequestPackageInstalls()
@@ -89,13 +112,7 @@ object Installer {
         val appCtx = ctx.applicationContext
         if (busy(app.id) || !allowed(ctx, app.id)) return@guard
         jobs[app.id] = Job.Checking
-        scope.launch {
-            try {
-                place(appCtx, app, file, ask = true)
-            } catch (e: Exception) {
-                jobs[app.id] = Job.Failed(e.message ?: str(R.string.err_generic))
-            }
-        }
+        launchTracked(app.id) { place(appCtx, app, file, ask = true) }
     }
 
     private fun allowed(ctx: Context, id: String): Boolean {
@@ -128,20 +145,16 @@ object Installer {
         val file = File(Device.cacheDir(appCtx), "${app.id}-${app.version}-${apk.abi}.apk")
         if (!room(appCtx, app.id, file, apk.size)) return
         jobs[app.id] = Job.Downloading(0, apk.size)
-        scope.launch {
-            try {
-                download(appCtx, apk, file) { done, total, speed -> jobs[app.id] = Job.Downloading(done, total, speed) }
-                jobs[app.id] = Job.Checking
-                if (withContext(Dispatchers.IO) { hashCheck(apk.sha256, file) } == HashCheck.DIFFERS) {
-                    file.delete()
-                    File(file.path + ".part").delete()
-                    jobs[app.id] = Job.Failed(str(R.string.err_hash))
-                    return@launch
-                }
-                place(appCtx, app, file)
-            } catch (e: Exception) {
-                jobs[app.id] = Job.Failed(e.message ?: str(R.string.err_generic))
+        launchTracked(app.id) {
+            download(appCtx, apk, file) { done, total, speed -> jobs[app.id] = Job.Downloading(done, total, speed) }
+            jobs[app.id] = Job.Checking
+            if (withContext(Dispatchers.IO) { hashCheck(apk.sha256, file) } == HashCheck.DIFFERS) {
+                file.delete()
+                File(file.path + ".part").delete()
+                jobs[app.id] = Job.Failed(str(R.string.err_hash))
+                return@launchTracked
             }
+            place(appCtx, app, file)
         }
     }
 
@@ -202,6 +215,7 @@ object Installer {
                 if (!part.renameTo(file)) throw IOException(str(R.string.err_save))
                 return
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 if (++attempt >= MAX_TRIES || e is NonRetryable) throw e
                 delay(500L * (1L shl (attempt - 1)))
             }
