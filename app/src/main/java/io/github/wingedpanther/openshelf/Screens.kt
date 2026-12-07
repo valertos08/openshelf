@@ -168,7 +168,7 @@ fun OpenShelf() {
 
     val updates = remember(Device.tick, SelfUpdate.app) { updateCount(ctx) }
     LaunchedEffect(updates, Catalog.apps) {
-        val ready = shelfApps(ctx).filter { (a, i) -> a.pkg != ctx.packageName && i.versionCode < a.versionCode && keyOf(a, i) == KeyStatus.MATCHES }
+        val ready = shelfApps(ctx).filter { (a, i) -> a.pkg != ctx.packageName && i.behind(a) && keyOf(a, i) == KeyStatus.MATCHES }
         val picks = Catalog.trending().take(8).ifEmpty { Catalog.added().take(8) }
         withContext(Dispatchers.IO) { HomeRow.sync(ctx, ready, picks) }
     }
@@ -749,7 +749,7 @@ private fun RoomCard(room: String, n: Int, onClick: () -> Unit) {
 private fun status(ctx: Context, a: App): String {
     val inst = Device.installedAs(ctx, a)
     return when {
-        inst != null && inst.versionCode < a.versionCode -> str(R.string.status_update_ready)
+        inst != null && inst.behind(a) -> str(R.string.status_update_ready)
         inst != null -> str(R.string.status_installed)
         else -> ""
     }
@@ -965,7 +965,7 @@ private fun AppPage(app: App, openApp: (String) -> Unit, handoff: FocusHandoff) 
             val acceptable = (installed?.takeIf { other == null && ks == KeyStatus.DIFFERS }?.certs?.firstOrNull()) ?: (Installer.jobs[app.id] as? Job.Held)?.cert
             Row(Modifier.padding(top = 10.dp).offset(x = (-4).dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 InstallButton(app, requester = handoff.target)
-                if (installed != null && !Installer.busy(app.id)) Pill(if (installed.versionCode < app.versionCode) "" else str(R.string.uninstall), { uninstall(ctx, app.pkg) }, icon = Icons.Trash)
+                if (installed != null && !Installer.busy(app.id)) Pill(if (installed.behind(app)) "" else str(R.string.uninstall), { uninstall(ctx, app.pkg) }, icon = Icons.Trash)
                 if ((Installer.jobs[app.id] as? Job.Failed)?.message?.let(Help::applies) == true) Pill(str(R.string.help_action), { showHelp = true }, icon = Icons.Help)
             }
             JobNote(app, Modifier.padding(top = 6.dp), helpButton = false)
@@ -1453,7 +1453,7 @@ private fun shelfApps(ctx: Context): List<Pair<App, Installed>> {
 private fun keyOf(a: App, i: Installed) = keyStatus(a.certSha256, i.certs, Prefs.acceptedKeys[a.pkg])
 
 private fun updateCount(ctx: Context): Int = shelfApps(ctx).count { (a, i) ->
-    i.versionCode < a.versionCode && keyOf(a, i) == KeyStatus.MATCHES
+    i.behind(a) && keyOf(a, i) == KeyStatus.MATCHES
 }
 
 @Composable
@@ -1482,7 +1482,7 @@ private fun MyApps(openApp: (String) -> Unit, goDiscover: () -> Unit, handoff: F
         Installer.busy(a.id) -> State.Busy
         Installer.jobs[a.id] is Job.Held || keyOf(a, i) == KeyStatus.DIFFERS -> State.Held
         keyOf(a, i) == KeyStatus.IGNORED -> State.Ignored
-        i.versionCode < a.versionCode -> State.Update
+        i.behind(a) -> State.Update
         else -> State.Ok
     }
     val updatable = mine.filter { (a, i) -> state(a, i) == State.Update }

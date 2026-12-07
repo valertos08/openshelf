@@ -115,7 +115,7 @@ object Companion {
             job == Job.Checking || job == Job.Installing -> "installing"
             job is Job.Failed -> "failed"
             job is Job.Held -> "held"
-            installed != null && installed.versionCode < a.versionCode -> "update"
+            installed != null && installed.behind(a) -> "update"
             installed != null -> "installed"
             !a.runsHere -> "unsupported"
             else -> ""

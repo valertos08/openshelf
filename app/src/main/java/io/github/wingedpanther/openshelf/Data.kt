@@ -247,7 +247,7 @@ object SelfUpdate {
     var app by mutableStateOf<App?>(null)
         private set
 
-    fun ready(ctx: Context): Boolean = app?.let { a -> Device.installed(ctx, a.pkg)?.let { it.versionCode < a.versionCode } } == true
+    fun ready(ctx: Context): Boolean = app?.let { a -> Device.installed(ctx, a.pkg)?.behind(a) } == true
 
     fun shouldPrompt(ctx: Context): Boolean =
         ready(ctx) && app?.let { ignoredTag(ctx) != it.version } == true
@@ -650,7 +650,15 @@ object Images {
     private fun hash(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 }
 
-data class Installed(val versionCode: Long, val versionName: String?, val certs: Set<String>, val system: Boolean = false)
+data class Installed(val versionCode: Long, val versionName: String?, val certs: Set<String>, val system: Boolean = false) {
+    fun behind(a: App): Boolean = versionCode < a.versionCode && !sameVersionName(versionName, a.versionName)
+}
+
+internal fun sameVersionName(a: String?, b: String?): Boolean {
+    val x = a?.trim()?.removePrefix("v")?.removePrefix("V").orEmpty()
+    val y = b?.trim()?.removePrefix("v")?.removePrefix("V").orEmpty()
+    return x.isNotEmpty() && x == y
+}
 
 object Device {
     var tick by mutableIntStateOf(0)
