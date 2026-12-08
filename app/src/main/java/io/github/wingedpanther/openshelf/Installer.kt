@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -95,7 +96,8 @@ object Installer {
     }
 
     @Suppress("DEPRECATION")
-    fun canInstall(ctx: Context) = if (Build.VERSION.SDK_INT >= 26) ctx.packageManager.canRequestPackageInstalls()
+    fun canInstall(ctx: Context) = if (Build.VERSION.SDK_INT >= 26) ctx.checkSelfPermission("android.permission.INSTALL_PACKAGES") == PackageManager.PERMISSION_GRANTED ||
+        ctx.packageManager.canRequestPackageInstalls()
         else Settings.Secure.getInt(ctx.contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 1
 
     fun openInstallPermission(ctx: Context) {
