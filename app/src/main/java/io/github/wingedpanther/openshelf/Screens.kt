@@ -1836,7 +1836,7 @@ private fun SettingsScreen(openApp: (String) -> Unit, handoff: FocusHandoff) {
             T(str(R.string.settings_footer, version ?: "", Fmt.count(Catalog.apps.size)), 12.5.sp, Modifier.padding(top = 14.dp), color = C.Stone)
         }
         Spacer(Modifier.width(52.dp))
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             rows.forEachIndexed { i, s ->
                 Focusable(s.action ?: {}, requester = if (i == 0) handoff.target else null, onFocus = { focusedIndex = i }) { f ->
                     Row(
