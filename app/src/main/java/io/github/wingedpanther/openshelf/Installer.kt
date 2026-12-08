@@ -8,6 +8,7 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.core.content.FileProvider
@@ -191,7 +192,8 @@ object Installer {
             while (waiting() && !onScreen) delay(RECHECK)
             if (waiting()) {
                 runCatching { appCtx.packageManager.packageInstaller.abandonSession(session) }
-                failed(app.id, str(R.string.err_install_timeout))
+                answered(session)
+                if (!handOff(appCtx, app.id, file)) failed(app.id, str(R.string.err_install_timeout))
                 settled(appCtx, app.id)
             }
         }
@@ -200,7 +202,13 @@ object Installer {
     private const val MAX_TRIES = 3
     private const val INSTALL_TIMEOUT = 90_000L
     private const val RECHECK = 5_000L
+    private const val CONFIRM_GRACE = 8_000L
+    private var lastPause = 0L
     var onScreen = false
+        set(value) {
+            if (!value) lastPause = SystemClock.elapsedRealtime()
+            field = value
+        }
     private val current = HashMap<String, Int>()
     private val answered = HashSet<Int>()
 
@@ -355,11 +363,25 @@ object Installer {
         } else {
             @Suppress("DEPRECATION") result.getParcelableExtra(Intent.EXTRA_INTENT)
         }
+        val apk = result.getStringExtra("apk")?.let(::File)
+        val asked = SystemClock.elapsedRealtime()
         val shown = confirm != null && runCatching { ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         if (!shown) {
-            val apk = result.getStringExtra("apk")?.let(::File)
             if (apk == null || !handOff(ctx, id, apk)) failed(id, str(R.string.err_blocked))
             settled(ctx, id)
+            return
+        }
+        val session = result.getIntExtra("session", -1)
+        if (apk == null || session < 0) return
+        val appCtx = ctx.applicationContext
+        scope.launch {
+            delay(CONFIRM_GRACE)
+            if (lastPause < asked && onScreen && session !in answered && current[id] == session && jobs[id] == Job.Installing) {
+                runCatching { appCtx.packageManager.packageInstaller.abandonSession(session) }
+                answered(session)
+                if (!handOff(appCtx, id, apk)) failed(id, str(R.string.err_blocked))
+                settled(appCtx, id)
+            }
         }
     }
 
