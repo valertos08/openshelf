@@ -46,6 +46,7 @@
 
     <string name="job_downloading">Lade herunter: %1$d%%</string>
     <string name="job_checking">Prüfe Signatur</string>
+    <string name="job_cancel">Abbrechen · %1$d%%</string>
     <string name="job_installing">Installiere</string>
     <string name="action_install_size">Installieren · %1$s</string>
     <string name="action_update_size">Aktualisieren · %1$s</string>

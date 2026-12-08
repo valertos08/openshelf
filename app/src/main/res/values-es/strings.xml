@@ -46,6 +46,7 @@
 
     <string name="job_downloading">Descargando %1$d%%</string>
     <string name="job_checking">Comprobando firma</string>
+    <string name="job_cancel">Cancelar · %1$d%%</string>
     <string name="job_installing">Instalando</string>
     <string name="action_install_size">Instalar · %1$s</string>
     <string name="action_update_size">Actualizar · %1$s</string>

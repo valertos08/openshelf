@@ -46,6 +46,7 @@
 
     <string name="job_downloading">جارٍ التنزيل %1$d%%</string>
     <string name="job_checking">جارٍ التحقق من التوقيع</string>
+    <string name="job_cancel">إلغاء · %1$d%%</string>
     <string name="job_installing">جارٍ التثبيت</string>
     <string name="action_install_size">تثبيت · %1$s</string>
     <string name="action_update_size">تحديث · %1$s</string>

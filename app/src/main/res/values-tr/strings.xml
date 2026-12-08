@@ -46,6 +46,7 @@
 
     <string name="job_downloading">%%%1$d indiriliyor</string>
     <string name="job_checking">İmza doğrulanıyor</string>
+    <string name="job_cancel">İptal · %%%1$d</string>
     <string name="job_installing">Yükleniyor</string>
     <string name="action_install_size">Yükle · %1$s</string>
     <string name="action_update_size">Güncelle · %1$s</string>

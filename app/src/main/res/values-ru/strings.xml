@@ -46,6 +46,7 @@
 
     <string name="job_downloading">Загрузка %1$d%%</string>
     <string name="job_checking">Проверка подписи</string>
+    <string name="job_cancel">Отмена · %1$d%%</string>
     <string name="job_installing">Установка</string>
     <string name="action_install_size">Установить · %1$s</string>
     <string name="action_update_size">Обновить · %1$s</string>

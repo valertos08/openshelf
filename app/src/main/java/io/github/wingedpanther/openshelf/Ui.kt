@@ -225,6 +225,7 @@ fun Pill(
     icon: ImageVector? = null,
     requester: FocusRequester? = null,
     leading: (@Composable () -> Unit)? = null,
+    focusedText: String? = null,
 ) {
     Focusable(onClick, modifier, requester) { f ->
         val s by animateFloatAsState(if (f) 1.07f else 1f, tween(220), label = "pill")
@@ -249,7 +250,7 @@ fun Pill(
             if (icon != null) Ico(icon, 16.dp, fg)
             if (text.isEmpty()) return@Row
             if (icon != null || leading != null) Spacer(Modifier.width(7.dp))
-            T(text, 14.5.sp, color = fg, weight = FontWeight.SemiBold, maxLines = 1)
+            T(if (f && focusedText != null) focusedText else text, 14.5.sp, color = fg, weight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -338,13 +339,18 @@ fun InstallButton(app: App, modifier: Modifier = Modifier, solid: Boolean = true
         installed != null -> str(R.string.action_open) to Icons.Play
         else -> str(R.string.action_install_size, size) to Icons.Download
     }
+    val cancel = when {
+        job is Job.Downloading -> str(R.string.job_cancel, (job.fraction * 100).toInt())
+        job == Job.Checking -> str(R.string.action_cancel)
+        else -> null
+    }
     val onClick: () -> Unit = when {
-        job is Job.Downloading || job == Job.Checking -> ({ Installer.cancel(app.id) })
+        cancel != null -> ({ Installer.cancel(app.id) })
         ring != null -> ({})
         installed != null && !installed.behind(app) -> ({ launch(ctx, app.pkg) })
         else -> ({ Installer.start(ctx, app) })
     }
-    Pill(text, onClick, modifier, solid, icon, requester, leading = ring?.let { r -> { Ring(r, fg, track) } })
+    Pill(text, onClick, modifier, solid, icon, requester, leading = ring?.let { r -> { Ring(r, fg, track) } }, focusedText = cancel)
 }
 
 @Composable

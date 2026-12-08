@@ -15,7 +15,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -83,14 +85,16 @@ object Installer {
         tasks[id] = scope.launch {
             try {
                 block()
-            } catch (e: CancellationException) {
-                jobs.remove(id)
-                Device.tick++
-                throw e
             } catch (e: Exception) {
-                jobs[id] = Job.Failed(e.message ?: str(R.string.err_generic))
+                if (isActive) {
+                    jobs[id] = Job.Failed(e.message ?: str(R.string.err_generic))
+                } else {
+                    jobs.remove(id)
+                    Device.tick++
+                }
+                if (e is CancellationException) throw e
             } finally {
-                tasks.remove(id)
+                if (tasks[id] == coroutineContext[kotlinx.coroutines.Job]) tasks.remove(id)
             }
         }
     }
@@ -234,6 +238,7 @@ object Installer {
                 setRequestProperty("User-Agent", "OpenShelf (+https://github.com/wingedpanther/openshelf)")
                 if (have > 0) setRequestProperty("Range", "bytes=$have-")
             }
+            val abort = launch { try { awaitCancellation() } finally { conn.disconnect() } }
             try {
                 val code = conn.responseCode
                 val resume = when {
@@ -278,6 +283,7 @@ object Installer {
                     }
                 }
             } finally {
+                abort.cancel()
                 conn.disconnect()
             }
         }

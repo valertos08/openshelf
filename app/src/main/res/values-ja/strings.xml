@@ -46,6 +46,7 @@
 
     <string name="job_downloading">ダウンロード中 %1$d%%</string>
     <string name="job_checking">署名を確認中</string>
+    <string name="job_cancel">キャンセル · %1$d%%</string>
     <string name="job_installing">インストール中</string>
     <string name="action_install_size">インストール · %1$s</string>
     <string name="action_update_size">更新 · %1$s</string>
