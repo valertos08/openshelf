@@ -80,7 +80,7 @@ data class App(
     val runsHere: Boolean get() = unsupported(this) == null
 }
 
-data class Pack(val id: String, val title: String, val repos: List<String>) {
+data class Pack(val id: String, val title: String, val repos: List<String>, val by: String? = null) {
     val apps: List<App> get() = repos.mapNotNull { Catalog.byRepo(it) }
 }
 
@@ -110,7 +110,7 @@ object Catalog {
         generated = root.getString("generated")
         trendSince = root.optString("trendSince").ifEmpty { null }
         packs = root.optJSONArray("packs")?.objects()?.map { p ->
-            Pack(p.getString("id"), p.getString("title"), p.getJSONArray("repos").let { r -> (0 until r.length()).map { r.getString(it) } })
+            Pack(p.getString("id"), p.getString("title"), p.getJSONArray("repos").let { r -> (0 until r.length()).map { r.getString(it) } }, p.optString("by").ifBlank { null })
         }.orEmpty()
         apps = list
     }

@@ -47,11 +47,15 @@ function rooms() {
     .map(([v, t]) => `<button class="chip" data-room="${esc(v)}" aria-pressed="${v === state.room}">${esc(t)}</button>`).join("");
 }
 
-function restore(codes) {
+function restore(codes, pack) {
   const apps = codes.map((c) => state.all.find((x) => String(x.code) === c)).filter(Boolean);
+  const count = `${apps.length} ${apps.length === 1 ? "app" : "apps"}`;
+  const how = pack
+    ? `${count}. To get them, open Settings in Open Shelf, then Restore apps, and type these codes.`
+    : `${count}. On your new TV, open Settings, then Restore apps, and type these codes.`;
   $("sheet").innerHTML = `<div class="sheet"><div class="body">
-    <h2>Your Open Shelf apps</h2>
-    <div class="by">${apps.length} ${apps.length === 1 ? "app" : "apps"}. On your new TV, open Settings, then Restore apps, and type these codes.</div>
+    <h2>${pack ? "An Open Shelf pack" : "Your Open Shelf apps"}</h2>
+    <div class="by">${how}</div>
     <div class="big"><b style="font-size:22px;letter-spacing:0.04em">${codes.join(" ")}</b></div>
     <dl class="facts">${apps.map((a) => `<div><dt>${a.code}</dt><dd>${esc(a.name)}</dd></div>`).join("")}</dl>
     <div class="row"><button class="btn" id="close">Close</button></div>
@@ -63,6 +67,7 @@ function restore(codes) {
 function route() {
   const h = location.hash.slice(1);
   if (h.startsWith("restore=")) restore(h.slice(8).split(".").filter((c) => /^\d{5}$/.test(c)));
+  else if (h.startsWith("pack=")) restore(h.slice(5).split(".").filter((c) => /^\d{5}$/.test(c)), true);
   else if (h) open(h);
 }
 

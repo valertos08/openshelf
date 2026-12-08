@@ -81,6 +81,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -541,7 +542,7 @@ private fun PackCard(pack: Pack, onClick: () -> Unit) {
             }
             Spacer(Modifier.weight(1f))
             T(packName(pack), 16.sp, weight = FontWeight.SemiBold, tight = true, maxLines = 1)
-            T(plural(R.plurals.apps, apps.size, apps.size), 11.5.sp, color = C.Stone)
+            T(plural(R.plurals.apps, apps.size, apps.size) + (pack.by?.let { " · " + str(R.string.pack_by, it) } ?: ""), 11.5.sp, color = C.Stone, maxLines = 1)
         }
     }
 }
@@ -556,7 +557,7 @@ private fun packName(p: Pack): String = when (p.id) {
 
 @Composable
 private fun PackDialog(pack: Pack, openApp: (String) -> Unit, onClose: () -> Unit) {
-    AppListDialog(packName(pack), str(R.string.pack_body), pack.apps, openApp, onClose)
+    AppListDialog(packName(pack), listOfNotNull(pack.by?.let { str(R.string.pack_by, it) }, str(R.string.pack_body)).joinToString("\n"), pack.apps, openApp, onClose)
 }
 
 @Composable
@@ -566,6 +567,7 @@ fun AppListDialog(title: String, body: String, apps: List<App>, openApp: (String
     val first = remember { FocusRequester() }
     val missing = remember(apps, tick) { apps.filter { Device.installedAs(ctx, it) == null && it.runsHere } }
     val size = missing.sumOf { pickApk(it).size }
+    val rows = remember(apps.size) { List(apps.size) { FocusRequester() } }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.width(640.dp).heightIn(max = 600.dp).shadow(16.dp, RoundedCornerShape(18.dp))
@@ -573,28 +575,30 @@ fun AppListDialog(title: String, body: String, apps: List<App>, openApp: (String
         ) {
             T(title, 22.sp, weight = FontWeight.SemiBold, tight = true)
             T(body, 14.sp, Modifier.padding(top = 6.dp), color = C.Ink2)
-            Column(Modifier.padding(top = 12.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                apps.forEach { a ->
+            Column(Modifier.padding(top = 6.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                apps.forEachIndexed { i, a ->
                     val installed = remember(a.id, tick) { Device.installedAs(ctx, a) != null }
                     val job = Installer.jobs[a.id]
-                    AppRow(
-                        focusRequester = null,
-                        onClick = { onClose(); openApp(a.id) },
-                        icon = { AppIcon(a, 34.dp) },
-                        title = a.name,
-                        sub = a.note,
-                    ) { f ->
-                        val label = when {
-                            job is Job.Downloading -> str(R.string.job_downloading, (job.fraction * 100).toInt())
-                            job == Job.Checking || job == Job.Installing -> str(R.string.job_installing)
-                            job is Job.Failed -> str(R.string.pack_failed)
-                            job is Job.Held -> str(R.string.pack_held)
-                            installed -> str(R.string.status_installed)
-                            !a.runsHere -> str(R.string.unsupported_short)
-                            else -> Fmt.mb(pickApk(a).size)
+                    Box(Modifier.stepFocus(rows, i)) {
+                        AppRow(
+                            focusRequester = rows[i],
+                            onClick = { onClose(); openApp(a.id) },
+                            icon = { AppIcon(a, 34.dp) },
+                            title = a.name,
+                            sub = a.note,
+                        ) { f ->
+                            val label = when {
+                                job is Job.Downloading -> str(R.string.job_downloading, (job.fraction * 100).toInt())
+                                job == Job.Checking || job == Job.Installing -> str(R.string.job_installing)
+                                job is Job.Failed -> str(R.string.pack_failed)
+                                job is Job.Held -> str(R.string.pack_held)
+                                installed -> str(R.string.status_installed)
+                                !a.runsHere -> str(R.string.unsupported_short)
+                                else -> Fmt.mb(pickApk(a).size)
+                            }
+                            T("  $label", 12.5.sp, color = C.Stone, maxLines = 1)
+                            MiniPill(str(R.string.details), f)
                         }
-                        T("  $label", 12.5.sp, color = C.Stone, maxLines = 1)
-                        MiniPill(str(R.string.details), f)
                     }
                 }
             }
@@ -1824,6 +1828,7 @@ private fun SettingsScreen(openApp: (String) -> Unit, handoff: FocusHandoff) {
     var showBackup by remember { mutableStateOf(false) }
     var showPhone by remember { mutableStateOf(false) }
     var showRestore by remember { mutableStateOf(false) }
+    var showMakePack by remember { mutableStateOf(false) }
     val backup = remember(tick) { backupApps(ctx) }
     val rows = listOf(
         Setting(str(R.string.set_accent), str(Prefs.accents[Prefs.accent].first),
@@ -1860,6 +1865,8 @@ private fun SettingsScreen(openApp: (String) -> Unit, handoff: FocusHandoff) {
             str(R.string.set_github_help)) { if (Prefs.githubToken.isNotEmpty()) Prefs.saveGithubToken("") else showPhone = true },
         Setting(str(R.string.set_backup), plural(R.plurals.apps, backup.size, backup.size),
             str(R.string.backup_help)) { showBackup = true },
+        Setting(str(R.string.set_pack), str(R.string.pack_value),
+            str(R.string.pack_help)) { showMakePack = true },
         Setting(str(R.string.set_restore), str(R.string.restore_value),
             str(R.string.restore_help)) { showRestore = true },
         Setting(str(R.string.set_discord), str(R.string.discord_value),
@@ -1907,7 +1914,8 @@ private fun SettingsScreen(openApp: (String) -> Unit, handoff: FocusHandoff) {
     if (showDiscord) DiscordDialog { showDiscord = false }
     if (showReport) ReportDialog { showReport = false }
     if (showPin) PinSetup { showPin = false }
-    if (showBackup) BackupDialog(backup) { showBackup = false }
+    if (showBackup) CodesDialog(str(R.string.backup_title), str(R.string.backup_body), backup, "restore") { showBackup = false }
+    if (showMakePack) MakePackDialog(backup) { showMakePack = false }
     if (showPhone) PhoneDialog { showPhone = false }
     if (showRestore) RestoreDialog(openApp) { showRestore = false }
 }
@@ -1960,7 +1968,57 @@ private fun backupApps(ctx: Context): List<App> =
     shelfApps(ctx).map { it.first }.filter { it.code != null && it.pkg != ctx.packageName }.sortedBy { it.name.lowercase() }
 
 @Composable
-private fun BackupDialog(apps: List<App>, onClose: () -> Unit) {
+private fun MakePackDialog(apps: List<App>, onClose: () -> Unit) {
+    val picked = remember { mutableStateListOf<String>() }
+    var showCode by remember { mutableStateOf(false) }
+    val first = remember { FocusRequester() }
+    val rows = remember(apps.size) { List(apps.size) { FocusRequester() } }
+    val chosen = apps.filter { it.id in picked }
+    if (showCode) {
+        CodesDialog(str(R.string.pack_code_title), str(R.string.pack_code_body), chosen, "pack") { showCode = false }
+        return
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.width(640.dp).heightIn(max = 480.dp).shadow(16.dp, RoundedCornerShape(18.dp))
+                .background(C.Mat, RoundedCornerShape(18.dp)).padding(28.dp),
+        ) {
+            T(str(R.string.pack_make_title), 22.sp, weight = FontWeight.SemiBold, tight = true)
+            T(str(if (apps.isEmpty()) R.string.backup_empty else R.string.pack_make_body), 14.sp, Modifier.padding(top = 6.dp), color = C.Ink2)
+            Column(Modifier.padding(top = 6.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                apps.forEachIndexed { i, a ->
+                    val on = a.id in picked
+                    Box(Modifier.stepFocus(rows, i)) {
+                        AppRow(
+                            focusRequester = rows[i],
+                            onClick = { if (on) picked.remove(a.id) else if (picked.size < 8) picked.add(a.id) },
+                            icon = { AppIcon(a, 34.dp) },
+                            title = a.name,
+                            sub = a.note,
+                        ) { f ->
+                            Box(
+                                Modifier.size(24.dp).clip(CircleShape).background(if (on) C.accent else Color.Transparent)
+                                    .border(1.5.dp, if (on) C.accent else if (f) C.Ink2 else C.Stone, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) { if (on) Ico(Icons.Check, 14.dp, C.OnAccent) }
+                        }
+                    }
+                }
+            }
+            Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Pill(str(R.string.action_close), onClose, requester = if (apps.isEmpty()) first else null)
+                if (chosen.size >= 2) {
+                    Spacer(Modifier.width(10.dp))
+                    Pill(str(R.string.pack_make_show, chosen.size), { showCode = true }, solid = true)
+                }
+            }
+            LaunchedEffect(Unit) { runCatching { (rows.firstOrNull() ?: first).requestFocus() } }
+        }
+    }
+}
+
+@Composable
+private fun CodesDialog(title: String, body: String, apps: List<App>, link: String, onClose: () -> Unit) {
     val closeRequester = remember { FocusRequester() }
     val codes = apps.mapNotNull { it.code }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -1969,11 +2027,11 @@ private fun BackupDialog(apps: List<App>, onClose: () -> Unit) {
                 .background(C.Mat, RoundedCornerShape(18.dp)).padding(28.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                T(str(R.string.backup_title), 22.sp, weight = FontWeight.SemiBold, tight = true)
+                T(title, 22.sp, weight = FontWeight.SemiBold, tight = true)
                 if (codes.isEmpty()) {
                     T(str(R.string.backup_empty), 14.5.sp, Modifier.padding(top = 8.dp), color = C.Ink2)
                 } else {
-                    T(str(R.string.backup_body), 14.5.sp, Modifier.padding(top = 8.dp), color = C.Ink2)
+                    T(body, 14.5.sp, Modifier.padding(top = 8.dp), color = C.Ink2)
                     T(codes.joinToString("  "), 20.sp, Modifier.padding(top = 14.dp), weight = FontWeight.SemiBold, maxLines = 6)
                     T(apps.joinToString(", ") { it.name }, 12.5.sp, Modifier.padding(top = 10.dp), color = C.Stone, maxLines = 3)
                 }
@@ -1983,11 +2041,21 @@ private fun BackupDialog(apps: List<App>, onClose: () -> Unit) {
             }
             if (codes.isNotEmpty()) {
                 Spacer(Modifier.width(24.dp))
-                Qr("https://wingedpanther.github.io/openshelf/#restore=" + codes.joinToString("."), 220.dp)
+                Qr("https://wingedpanther.github.io/openshelf/#$link=" + codes.joinToString("."), 220.dp)
             }
             LaunchedEffect(Unit) { runCatching { closeRequester.requestFocus() } }
         }
     }
+}
+
+private fun Modifier.stepFocus(rows: List<FocusRequester>, i: Int) = onPreviewKeyEvent { e ->
+    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+    val to = when (e.key) {
+        Key.DirectionDown -> rows.getOrNull(i + 1)
+        Key.DirectionUp -> rows.getOrNull(i - 1)
+        else -> null
+    } ?: return@onPreviewKeyEvent false
+    runCatching { to.requestFocus() }.isSuccess
 }
 
 private fun Modifier.leaveDown(target: FocusRequester) = onPreviewKeyEvent { e ->
