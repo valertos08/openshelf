@@ -138,6 +138,13 @@ class FocusHandoff {
     var pending by mutableStateOf(true)
 }
 
+class DiscoverPlace {
+    val rows = androidx.compose.foundation.lazy.LazyListState()
+    val shelves = HashMap<String, androidx.compose.foundation.lazy.LazyListState>()
+    var spot by mutableStateOf<String?>(null)
+    fun shelf(key: String) = shelves.getOrPut(key) { androidx.compose.foundation.lazy.LazyListState() }
+}
+
 @Composable
 fun OpenShelf() {
     val activity = androidx.activity.compose.LocalActivity.current
@@ -153,6 +160,7 @@ fun OpenShelf() {
     var tabsFocused by remember { mutableStateOf(false) }
     val tabRequesters = remember { Tab.entries.associateWith { FocusRequester() } }
     val handoff = remember { FocusHandoff() }
+    val place = remember { DiscoverPlace() }
     var newsList by remember { mutableStateOf<List<App>?>(null) }
     var limitShown by remember { mutableStateOf(0L) }
     val ctx = LocalContext.current
@@ -211,7 +219,7 @@ fun OpenShelf() {
             } else if (r != null) {
                 RoomPage(r, roomGrid, roomSort, { roomSort = it }, lastInRoom, { lastInRoom = it }, openApp, handoff)
             } else when (tab) {
-                Tab.Discover -> Discover(wallId, { wallId = it }, openApp, openRoom, handoff)
+                Tab.Discover -> Discover(wallId, { wallId = it }, openApp, openRoom, handoff, place)
                 Tab.Categories -> Categories(lastRoom, openRoom, handoff)
                 Tab.Search -> SearchScreen(query, { query = it }, openApp, handoff)
                 Tab.Mine -> MyApps(openApp, { tab = Tab.Discover; handoff.pending = true }, handoff)
@@ -416,12 +424,12 @@ private fun Clock(modifier: Modifier) {
 }
 
 @Composable
-private fun Discover(wallId: String, onWall: (String) -> Unit, openApp: (String) -> Unit, openRoom: (String) -> Unit, handoff: FocusHandoff) {
+private fun Discover(wallId: String, onWall: (String) -> Unit, openApp: (String) -> Unit, openRoom: (String) -> Unit, handoff: FocusHandoff, place: DiscoverPlace) {
     val ctx = LocalContext.current
     val tick = Device.tick
     val first = remember(Prefs.hideStreams) { Catalog.visible.firstOrNull { it.art.banner != null && it.art.wall != null && it.runsHere } ?: Catalog.apps.first() }
     val wall = Catalog.byId(wallId) ?: first
-    var browsing by remember { mutableStateOf(false) }
+    var browsing by remember { mutableStateOf(place.spot != null && handoff.pending) }
     val lastTile = remember { mutableStateOf<FocusRequester?>(null) }
     val heroH by animateDpAsState(if (browsing) 150.dp else 268.dp, tween(320), label = "hero")
     Column(Modifier.fillMaxSize()) {
@@ -451,14 +459,23 @@ private fun Discover(wallId: String, onWall: (String) -> Unit, openApp: (String)
                     }
                 }
                 Row(Modifier.padding(top = 13.dp).offset(x = (-4).dp)
+                    .onFocusChanged { if (it.hasFocus) place.spot = null }
                     .onPreviewKeyEvent { e ->
                         if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) {
                             val t = lastTile.value
                             t != null && runCatching { t.requestFocus() }.getOrDefault(false)
                         } else false
                     }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Pill(str(R.string.view_app), { openApp(wall.id) }, solid = true, requester = handoff.target)
+                    Pill(str(R.string.view_app), { openApp(wall.id) }, solid = true, requester = if (place.spot == null) handoff.target else null)
                     InstallButton(wall, solid = false)
+                }
+            }
+            AnimatedVisibility(browsing, Modifier.weight(1f).fillMaxHeight(), enter = fadeIn(tween(320)), exit = fadeOut(tween(160))) {
+                AnimatedContent(wall, transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(160)) }, label = "note") { a ->
+                    Column(Modifier.fillMaxSize().padding(start = 44.dp, bottom = 8.dp), verticalArrangement = Arrangement.Bottom) {
+                        T(a.note, 16.sp, Modifier.widthIn(max = 620.dp), color = C.Ink2, maxLines = 3)
+                        T(listOf("★ ${Fmt.count(a.stars)}", L.wrap(a.version), L.wrap(Fmt.date(a.date))).joinToString(" · "), 12.5.sp, Modifier.padding(top = 10.dp), color = C.Stone, maxLines = 1)
+                    }
                 }
             }
         }
@@ -472,23 +489,25 @@ private fun Discover(wallId: String, onWall: (String) -> Unit, openApp: (String)
         val rooms = remember(Prefs.hideStreams) { roomsOf() }
         fun meta(a: App) = status(ctx, a)
         @Suppress("UNUSED_VARIABLE") val watch = tick
-        val rowsState = rememberLazyListState()
+        val rowsState = place.rows
         val spec = LocalBringIntoViewSpec.current
-        fun tiles(list: List<App>, label: (App) -> String): androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        fun tiles(row: String, list: List<App>, label: (App) -> String): androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
             items(list, key = { it.id }) { a ->
-                val req = remember(a.id) { FocusRequester() }
-                Tile(a, meta(a).ifEmpty { label(a) }, meta(a).isNotEmpty(), { onWall(a.id); lastTile.value = req }, req) { openApp(a.id) }
+                val spot = "$row:${a.id}"
+                val own = remember(a.id) { FocusRequester() }
+                val req = if (place.spot == spot) handoff.target else own
+                Tile(a, meta(a).ifEmpty { label(a) }, meta(a).isNotEmpty(), { onWall(a.id); lastTile.value = req; place.spot = spot }, req) { openApp(a.id) }
             }
         }
         val shelves = buildList {
-            add(Shelf(str(R.string.row_tv), str(R.string.row_tv_sub), tiles(tv) { "★ ${Fmt.stars(it.stars)}" }))
+            add(Shelf(str(R.string.row_tv), str(R.string.row_tv_sub), tiles("tv", tv) { "★ ${Fmt.stars(it.stars)}" }))
             if (packs.isNotEmpty()) add(Shelf(str(R.string.row_packs), str(R.string.row_packs_sub)) {
                 items(packs, key = { it.id }) { p -> PackCard(p) { pack = p } }
             })
-            if (fresh.isNotEmpty()) add(Shelf(str(R.string.row_new), str(R.string.row_new_sub), tiles(fresh) { "★ ${Fmt.stars(it.stars)}" }))
-            if (trending.isNotEmpty()) add(Shelf(str(R.string.row_trending), Catalog.trendSince?.let { str(R.string.row_trending_sub, Fmt.shortDate(it)) }, tiles(trending) { "★ +${Fmt.count(it.trend)}" }))
-            add(Shelf(str(R.string.row_recent), str(R.string.row_recent_sub), tiles(recent) { Fmt.shortDate(it.date) }))
-            add(Shelf(str(R.string.row_starred), null, tiles(starred) { "★ ${Fmt.stars(it.stars)}" }))
+            if (fresh.isNotEmpty()) add(Shelf(str(R.string.row_new), str(R.string.row_new_sub), tiles("new", fresh) { "★ ${Fmt.stars(it.stars)}" }))
+            if (trending.isNotEmpty()) add(Shelf(str(R.string.row_trending), Catalog.trendSince?.let { str(R.string.row_trending_sub, Fmt.shortDate(it)) }, tiles("trending", trending) { "★ +${Fmt.count(it.trend)}" }))
+            add(Shelf(str(R.string.row_recent), str(R.string.row_recent_sub), tiles("recent", recent) { Fmt.shortDate(it.date) }))
+            add(Shelf(str(R.string.row_starred), null, tiles("starred", starred) { "★ ${Fmt.stars(it.stars)}" }))
             add(Shelf(str(R.string.row_categories), str(R.string.row_categories_sub)) {
                 items(rooms, key = { it.first }) { (room, apps) -> RoomCard(room, apps.size) { openRoom(room) } }
             })
@@ -499,7 +518,7 @@ private fun Discover(wallId: String, onWall: (String) -> Unit, openApp: (String)
             state = rowsState,
         ) {
             shelves.forEachIndexed { i, shelf ->
-                item { ShelfRow(i, rowsState, spec, shelf.title, shelf.sub, shelves.getOrNull(i + 1)?.title, shelf.content) }
+                item { ShelfRow(i, rowsState, place.shelf(shelf.title), spec, shelf.title, shelf.sub, shelves.getOrNull(i + 1)?.title, shelf.content) }
             }
         }
         }
@@ -694,6 +713,7 @@ fun AppIcon(app: App, size: Dp, modifier: Modifier = Modifier) {
 private fun ShelfRow(
     index: Int,
     rows: androidx.compose.foundation.lazy.LazyListState,
+    state: androidx.compose.foundation.lazy.LazyListState,
     spec: BringIntoViewSpec,
     title: String,
     sub: String?,
@@ -714,6 +734,7 @@ private fun ShelfRow(
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             LazyRow(
                 Modifier.fillMaxWidth(),
+                state = state,
                 contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 12.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(22.dp),
                 content = content,
