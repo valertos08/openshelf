@@ -2,6 +2,11 @@
 
 package io.github.wingedpanther.openshelf
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.gestures.animateScrollBy
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
@@ -116,6 +121,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.requiredWidth
@@ -1052,16 +1058,37 @@ private fun ScanDialog(apk: Apk, onClose: () -> Unit) {
     }
 }
 
+private fun Modifier.arrowScroll(state: ScrollState, scope: kotlinx.coroutines.CoroutineScope) = onPreviewKeyEvent { e ->
+    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+    val step = when (e.key) {
+        Key.DirectionDown -> if (state.canScrollForward) 220f else return@onPreviewKeyEvent false
+        Key.DirectionUp -> if (state.canScrollBackward) -220f else return@onPreviewKeyEvent false
+        else -> return@onPreviewKeyEvent false
+    }
+    scope.launch { state.animateScrollBy(step) }
+    true
+}
+
+private fun Modifier.moreBelow(state: ScrollState) = drawWithContent {
+    drawContent()
+    if (state.canScrollForward) {
+        val h = 40.dp.toPx()
+        drawRect(Brush.verticalGradient(listOf(C.Mat.copy(alpha = 0f), C.Mat), startY = size.height - h, endY = size.height), Offset(0f, size.height - h), Size(size.width, h))
+    }
+}
+
 @Composable
 fun InfoDialog(title: String, notes: String, width: Dp = 620.dp, onClose: () -> Unit) {
     val closeRequester = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.width(width).shadow(16.dp, RoundedCornerShape(18.dp))
+            Modifier.width(width).heightIn(max = 480.dp).arrowScroll(scroll, scope).shadow(16.dp, RoundedCornerShape(18.dp))
                 .background(C.Mat, RoundedCornerShape(18.dp)).padding(28.dp),
         ) {
             T(title, 22.sp, weight = FontWeight.SemiBold, tight = true)
-            T(notes, 14.sp, Modifier.padding(top = 12.dp), color = C.Ink2, maxLines = 14)
+            T(notes, 14.sp, Modifier.padding(top = 12.dp).weight(1f, fill = false).moreBelow(scroll).verticalScroll(scroll), color = C.Ink2)
             Row(Modifier.padding(top = 22.dp).fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Pill(str(R.string.action_close), onClose, solid = true, requester = closeRequester)
             }
@@ -1073,14 +1100,16 @@ fun InfoDialog(title: String, notes: String, width: Dp = 620.dp, onClose: () -> 
 @Composable
 private fun PermissionsDialog(known: List<String>, others: Int, onClose: () -> Unit) {
     val closeRequester = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.width(520.dp).heightIn(max = 560.dp).shadow(16.dp, RoundedCornerShape(18.dp))
+            Modifier.width(520.dp).heightIn(max = 480.dp).arrowScroll(scroll, scope).shadow(16.dp, RoundedCornerShape(18.dp))
                 .background(C.Mat, RoundedCornerShape(18.dp)).padding(28.dp),
         ) {
             T(str(R.string.permissions_title), 22.sp, weight = FontWeight.SemiBold, tight = true)
             Column(
-                Modifier.padding(top = 12.dp).verticalScroll(rememberScrollState()),
+                Modifier.padding(top = 12.dp).weight(1f, fill = false).moreBelow(scroll).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 known.forEach { p ->
